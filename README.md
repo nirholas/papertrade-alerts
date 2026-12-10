@@ -1,23 +1,21 @@
 # papertrade-alerts
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0a8f5b?style=flat-square)](LICENSE)
-[![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white)](https://github.com/nirholas/papertrade-alerts)
 [![HyperEVM](https://img.shields.io/badge/HyperEVM-chain_999-0a8f5b?style=flat-square)](https://papertrade.xyz)
-[![GitHub stars](https://img.shields.io/github/stars/nirholas/papertrade-alerts?style=flat-square&color=0a8f5b)](https://github.com/nirholas/papertrade-alerts/stargazers)
-[![Last commit](https://img.shields.io/github/last-commit/nirholas/papertrade-alerts?style=flat-square&color=0a8f5b)](https://github.com/nirholas/papertrade-alerts/commits/main)
 [![MCP](https://img.shields.io/badge/MCP-streamable_http-0a8f5b?style=flat-square)](https://papertrade-alerts.ninabrekkerese.workers.dev/docs/mcp)
-[![Live](https://img.shields.io/badge/live-workers.dev-0a8f5b?style=flat-square)](https://papertrade-alerts.ninabrekkerese.workers.dev)
 [![Unofficial](https://img.shields.io/badge/community-unofficial-lightgrey?style=flat-square)](#the-papertrade-toolkit)
 
 [Live app](https://papertrade-alerts.ninabrekkerese.workers.dev) · [Docs](https://papertrade-alerts.ninabrekkerese.workers.dev/docs/) · [Issues](https://github.com/nirholas/papertrade-alerts/issues) · [Discussions](https://github.com/nirholas/papertrade-alerts/discussions) · [Papertrade](https://papertrade.xyz) · [Toolkit](#the-papertrade-toolkit)
 
-Unofficial, self-hostable alerts for [Papertrade](https://papertrade.xyz) wallets. Know before the liquidation: get a Telegram, Discord or signed-webhook message when a position nears its bust price, opens, closes, is liquidated, when a session key is about to expire, or when staking rewards pile up.
+papertrade-alerts is an unofficial, self-hostable Cloudflare Worker that watches [Papertrade](https://papertrade.xyz) wallets (a real on-chain 1000x perps exchange on HyperEVM, not paper trading). Know before the liquidation: get a Telegram, Discord or signed-webhook message when a position nears its bust price, opens, closes, is liquidated, when a session key is about to expire, or when staking rewards pile up.
 
 > Unofficial, not affiliated with Papertrade. High leverage can lose your whole margin. Alerts are best effort and can be late or missed.
 
 Runs entirely on Cloudflare: one Worker (API + per-minute cron), D1 for state, and a static management UI served by the same Worker. Free-tier friendly for a handful of wallets (see Limits).
 
-Screenshot: a dark dashboard with wallet cards (own and followed), channel cards with a "Send test" button and status chips, protocol alert switches, a recent-alerts feed with per-channel delivery badges, and a failed-deliveries view.
+The management UI has wallet cards (own and followed), channel cards with a "Send test" button and status chips, protocol alert switches, a recent-alerts feed with per-channel delivery badges, and a failed-deliveries view.
+
+**About the hosted instance.** The `workers.dev` deployment linked below serves the docs and the MCP server, but its D1 database schema has not been applied, so `/healthz` reports `database: not_ready` and creating a subscription fails with `service_initializing` (2026-12-10). The stateless tools (`list_alert_types`, `preview_wallet_alerts`) do not need storage. To get working alerts today, self-host it with the Deploy steps below.
 
 ## Quick start
 
@@ -29,7 +27,7 @@ npm run dev:site          # builds the UI, applies local D1 migrations, serves o
 curl localhost:8796/cdn-cgi/handler/scheduled
 ```
 
-Open http://localhost:8796, press "Create my subscription", save the token, add a wallet and a channel, then "Send test".
+Needs Node `^22.20.0 || >=24.5.0` (the `engines` range). `papertrade-sdk` is not on npm and is installed from GitHub (`github:nirholas/papertrade-sdk`) by `npm install`. Open http://localhost:8796, press "Create my subscription", save the token, add a wallet and a channel, then "Send test".
 
 ## MCP server and AI connectors
 
@@ -112,7 +110,7 @@ TELEGRAM_BOT_TOKEN=... TELEGRAM_WEBHOOK_SECRET=... npm run telegram:webhook -- h
 
 ## The Papertrade toolkit
 
-Nine open-source building blocks for [Papertrade](https://papertrade.xyz), the fully on-chain 1000x perps exchange on Hyperliquid HyperEVM. Use them together or on their own.
+Ten open-source building blocks for [Papertrade](https://papertrade.xyz), the fully on-chain 1000x perps exchange on Hyperliquid HyperEVM. Use them together or on their own.
 
 | Project | What it does |
 |---|---|
@@ -126,6 +124,44 @@ Nine open-source building blocks for [Papertrade](https://papertrade.xyz), the f
 | **papertrade-alerts** (this repo) | Know before the liquidation: Telegram, Discord and webhook alerts. |
 | [papertrade-copytrade](https://github.com/nirholas/papertrade-copytrade) | Guard-railed copy-trading CLI. Dry run by default. |
 | [papertrade-x402](https://github.com/nirholas/papertrade-x402) | Pay-per-call intelligence API for AI agents, paid in USDC on Solana or Base. |
+
+## FAQ
+
+### Is papertrade-alerts official?
+
+No. It is an unofficial community tool, not affiliated with Papertrade. Alerts are best effort and can be late or missed.
+
+### Can it trade for me or close a position before it is liquidated?
+
+No. It only reads and notifies. It never signs, never holds a private key and never places an order.
+
+### Which alerts can I get, and where do they go?
+
+Wallet alerts (liquidation distance below X% of the bust price, position opened, closed or liquidated, balance change, session key expiring, pending staking rewards) and protocol alerts (PAPER mint rate threshold, a market paused or close-only, a followed leaderboard wallet opening a position). Delivery is to Telegram, a Discord webhook, or a generic webhook signed with HMAC-SHA256.
+
+### How fast are alerts?
+
+A Cloudflare Cron Trigger runs every minute and each wallet is polled when due, so expect roughly a minute plus delivery time. Failed deliveries retry up to 6 times with exponential backoff.
+
+### Why did I not get an alert for a position that already existed?
+
+A new watch is seeded silently. Only changes after the first poll alert. Thresholds are edge-triggered with hysteresis, so you get one alert when a position crosses a threshold, not one per minute.
+
+### Do I need an account, a password or a wallet connection?
+
+No. `POST /api/accounts` returns a one-time management token (`ptal_...`) and only its SHA-256 is stored. If you lose it, it cannot be recovered: create a new subscription and re-add your wallets.
+
+### Can an AI assistant use it?
+
+Yes. The Worker hosts a stateless MCP server at `/mcp` with ten tools. `preview_wallet_alerts` reads any wallet with no account. The tools that write only manage the caller's own destinations and rules, and webhook destinations must pass an SSRF guard (https only, public hosts only).
+
+### What does it cost to run?
+
+It runs on one Cloudflare Worker plus D1. The Workers Free plan allows 50 subrequests per invocation, which is enough for roughly a dozen wallets per minute. Use Workers Paid for more and raise `MAX_WALLETS_PER_TICK`.
+
+### What does `service_initializing` mean?
+
+The deployment's D1 schema has not been applied, or its daily D1 quota is used up. Run `npm run db:migrate:remote`. It recovers on its own after the fix, or at midnight UTC if the quota was the cause.
 
 ## Contributing and support
 
