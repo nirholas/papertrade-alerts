@@ -62,15 +62,15 @@
   "dependencies": {
     "hono": "^4.13.16",
     "papertrade-sdk": "github:nirholas/papertrade-sdk",
-    "viem": "^2.57.4"
+    "viem": "^2.58.10"
   },
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261027.1",
-    "@types/node": "^26.6.5",
+    "@cloudflare/workers-types": "^5.20261208.1",
+    "@types/node": "^26.6.11",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.3",
-    "wrangler": "^4.154.0"
+    "vitest": "^5.1.2",
+    "wrangler": "^4.172.1"
   },
   "allowScripts": {
     "workerd@1.20261006.1": true,
