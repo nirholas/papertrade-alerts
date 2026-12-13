@@ -60,7 +60,7 @@
     "url": "https://github.com/nirholas/papertrade-alerts/issues"
   },
   "dependencies": {
-    "hono": "^4.13.16",
+    "hono": "^5.0.0",
     "papertrade-sdk": "github:nirholas/papertrade-sdk",
     "viem": "^2.58.10"
   },
